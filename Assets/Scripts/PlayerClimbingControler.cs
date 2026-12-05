@@ -370,4 +370,17 @@ public class PlayerClimbingControler : MonoBehaviour
         Gizmos.color = Color.green;
         Gizmos.DrawWireSphere(end, grabSnapRadius);
     }
+    
+    public bool TryGetOutlinedTarget(out GameObject targetObject, out RaycastHit hitInfo)
+    {
+        targetObject = null;
+        hitInfo = default;
+
+        if (!TryFindGrabTarget(out RaycastHit hit, out ClimbableSurface surface))
+            return false;
+
+        hitInfo = hit;
+        targetObject = surface != null ? surface.gameObject : hit.collider.gameObject;
+        return targetObject != null;
+    }
 }
