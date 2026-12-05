@@ -109,7 +109,6 @@ public class OmarPlayer : MonoBehaviour
         SurfaceTypeSO type = GetSurfaceType(surface);
         return type == null || type.canClimb;
     }
-
     private bool TryFindGrabTarget(out RaycastHit hit, out ClimbableSurface surface)
     {
         hit = default;
@@ -117,16 +116,13 @@ public class OmarPlayer : MonoBehaviour
         if (!mainCamera) return false;
 
         Ray ray = mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-        Vector3 end = ray.origin + ray.direction * maxReachDistance; //on prend la fin du raycast
-
         if (!Physics.Raycast(ray, out hit, maxReachDistance, climbableLayer) &&
-            !Physics.SphereCast(end, grabSnapRadius, -ray.direction, out hit, maxReachDistance, climbableLayer)) //on fait un sphere cast en partant de la fin du raycast vers nous
+            !Physics.SphereCast(ray, grabSnapRadius, out hit, maxReachDistance, climbableLayer))
             return false;
 
         surface = hit.collider.GetComponentInParent<ClimbableSurface>();
         return CanClimbSurface(surface);
     }
-
     private void HandleGrabInput(
         int mouseButton,
         ref bool isGripping,
