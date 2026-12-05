@@ -1,235 +1,179 @@
-#if UNITY_EDITOR
-using UnityEngine;
-using UnityEditor;
 using System.Collections.Generic;
 using System.IO;
+using UnityEditor;
+using UnityEngine;
 
 public class SurfaceManagerWindow : EditorWindow
 {
-    private Vector2 globalScrollPosition;
-    private Vector2 scrollPosition;
-    private List<SurfaceTypeSO> surfaceTypes = new List<SurfaceTypeSO>();
-    private SurfaceTypeSO selectedSurface;
-    private Editor cachedEditor;
-    private string newSurfaceName = "Glace";
+    [SerializeField] private const string DefaultFolder = "Assets/GO/Surfaces";
 
-    private const string defaultSurfaceFolderPath = "Assets/GO/Surfaces";
+    private Vector2 globalScroll;
+    private Vector2 listScroll;
+    private readonly List<SurfaceTypeSO> surfaces = new List<SurfaceTypeSO>();
+    private SurfaceTypeSO selected;
+    private Editor cachedEditor;
+    private string newName = "Glace";
 
     [MenuItem("Tools/Climbing/Surface Manager")]
-    public static void ShowWindow()
+    public static void ShowWindow() => GetWindow<SurfaceManagerWindow>("Gestionnaire de Surfaces");
+
+    private void OnEnable() => Refresh();
+
+    private void OnDisable()
     {
-        GetWindow<SurfaceManagerWindow>("Gestionnaire de Surfaces");
+        if (cachedEditor != null)
+            DestroyImmediate(cachedEditor);
     }
 
-    private void OnEnable()
+    private void Refresh()
     {
-        LoadSurfaces();
-    }
-
-    private void LoadSurfaces()
-    {
-        surfaceTypes.Clear();
-        string[] guids = AssetDatabase.FindAssets("t:SurfaceTypeSO");
-        foreach (string guid in guids)
+        surfaces.Clear();
+        foreach (string guid in AssetDatabase.FindAssets("t:SurfaceTypeSO"))
         {
-            string path = AssetDatabase.GUIDToAssetPath(guid);
-            SurfaceTypeSO surface = AssetDatabase.LoadAssetAtPath<SurfaceTypeSO>(path);
+            var surface = AssetDatabase.LoadAssetAtPath<SurfaceTypeSO>(AssetDatabase.GUIDToAssetPath(guid));
             if (surface != null)
-            {
-                surfaceTypes.Add(surface);
-            }
+                surfaces.Add(surface);
         }
     }
 
     private void OnGUI()
     {
-        globalScrollPosition = EditorGUILayout.BeginScrollView(globalScrollPosition);
+        globalScroll = EditorGUILayout.BeginScrollView(globalScroll);
 
-        EditorGUILayout.Space(10);
         GUILayout.Label("Gestionnaire des Types de Surfaces", EditorStyles.boldLabel);
-        EditorGUILayout.HelpBox("Crée, gère et supprime tes surfaces rapidement depuis cet outil centralisé.", MessageType.Info);
+        EditorGUILayout.HelpBox("Crée, gère et supprime les surfaces rapidement.", MessageType.Info);
 
-        EditorGUILayout.Space(5);
+        if (GUILayout.Button("Rafraîchir"))
+            Refresh();
 
-        if (GUILayout.Button("Rafraîchir la liste"))
-        {
-            LoadSurfaces();
-        }
+        EditorGUILayout.Space(8);
 
-        EditorGUILayout.Space(10);
-
-        // Section : Création rapide en 1 clic
+        // Création rapide
         EditorGUILayout.BeginVertical("box");
-        GUILayout.Label("Créer un nouveau type de surface", EditorStyles.boldLabel);
-        
+        GUILayout.Label("Nouvelle surface", EditorStyles.boldLabel);
+        EditorGUILayout.TextField(DefaultFolder);
         EditorGUILayout.BeginHorizontal();
-        newSurfaceName = EditorGUILayout.TextField("Nom de la surface", newSurfaceName);
-        if (GUILayout.Button("Créer", GUILayout.Width(100)))
-        {
-            CreateNewSurface();
-        }
+        newName = EditorGUILayout.TextField("Nom", newName);
+        if (GUILayout.Button("Créer", GUILayout.Width(90)) && !string.IsNullOrWhiteSpace(newName))
+            CreateSurface();
         EditorGUILayout.EndHorizontal();
-        
         EditorGUILayout.EndVertical();
 
-        EditorGUILayout.Space(10);
+        EditorGUILayout.Space(8);
 
-        // Disposition en deux colonnes
         EditorGUILayout.BeginHorizontal();
 
-        // Colonne de gauche : Liste
-        EditorGUILayout.BeginVertical(GUILayout.Width(250), GUILayout.MinHeight(200));
-        GUILayout.Label($"Surfaces existantes ({surfaceTypes.Count})", EditorStyles.boldLabel);
-        
-        scrollPosition = EditorGUILayout.BeginScrollView(scrollPosition, "box", GUILayout.ExpandHeight(true));
-        foreach (SurfaceTypeSO surface in surfaceTypes)
-        {
-            if (surface == null) continue;
+        // Colonne gauche : liste
+        EditorGUILayout.BeginVertical("box", GUILayout.Width(240), GUILayout.MinHeight(200));
+        GUILayout.Label($"Surfaces ({surfaces.Count})", EditorStyles.boldLabel);
 
-            GUI.backgroundColor = (selectedSurface == surface) ? Color.cyan : Color.white;
-            
-            string displayName = string.IsNullOrEmpty(surface.surfaceName) ? surface.name : surface.surfaceName;
-            if (GUILayout.Button(displayName, "Button", GUILayout.Height(30)))
-            {
-                selectedSurface = surface;
-                GUI.changed = true;
-            }
-            GUI.backgroundColor = Color.white;
+        listScroll = EditorGUILayout.BeginScrollView(listScroll);
+        foreach (var surface in surfaces)
+        {
+            GUI.backgroundColor = selected == surface ? Color.cyan : Color.white;
+            string label = string.IsNullOrEmpty(surface.surfaceName) ? surface.name : surface.surfaceName;
+            if (GUILayout.Button(label, GUILayout.Height(28)))
+                SelectSurface(surface);
         }
+        GUI.backgroundColor = Color.white;
         EditorGUILayout.EndScrollView();
         EditorGUILayout.EndVertical();
 
-        // Colonne de droite : Propriétés et Aperçu
+        // Colonne droite : inspector + aperçu
         EditorGUILayout.BeginVertical("box", GUILayout.ExpandHeight(true));
-        GUILayout.Label("Propriétés de la surface sélectionnée", EditorStyles.boldLabel);
+        GUILayout.Label("Propriétés", EditorStyles.boldLabel);
 
-        if (selectedSurface != null)
+        if (selected != null)
         {
-            if (cachedEditor == null || cachedEditor.target != selectedSurface)
-            {
-                cachedEditor = Editor.CreateEditor(selectedSurface);
-            }
+            if (cachedEditor == null)
+                cachedEditor = Editor.CreateEditor(selected);
 
-            EditorGUILayout.Space(5);
             cachedEditor.OnInspectorGUI();
 
-            // --- SECTION APERÇU DU MATÉRIAU ---
-            if (selectedSurface.surfaceMaterial != null)
+            if (selected.surfaceMaterial != null)
             {
-                EditorGUILayout.Space(10);
-                GUILayout.Label("Aperçu du Matériau", EditorStyles.boldLabel);
+                EditorGUILayout.Space(8);
+                GUILayout.Label("Aperçu du matériau", EditorStyles.boldLabel);
 
-                // Génère une texture d'aperçu de l'asset (matériau)
-                Texture2D previewTex = AssetPreview.GetAssetPreview(selectedSurface.surfaceMaterial);
-                if (previewTex != null)
+                Texture2D preview = AssetPreview.GetAssetPreview(selected.surfaceMaterial);
+                if (preview != null)
                 {
-                    // Affiche l'aperçu dans un carré de 120x120 pixels centré
                     GUILayout.BeginHorizontal();
                     GUILayout.FlexibleSpace();
-                    GUILayout.Label(previewTex, GUILayout.Width(120), GUILayout.Height(120));
+                    GUILayout.Label(preview, GUILayout.Width(110), GUILayout.Height(110));
                     GUILayout.FlexibleSpace();
                     GUILayout.EndHorizontal();
                 }
                 else
                 {
-                    // Pendant que Unity génère l'aperçu en arrière-plan
-                    EditorGUILayout.HelpBox("Génération de l'aperçu en cours...", MessageType.Info);
-                    Repaint(); // Force l'UI à se rafraîchir pour afficher l'image dès qu'elle est prête
+                    Repaint();
                 }
             }
-            // -----------------------------------
 
-            EditorGUILayout.Space(15);
+            EditorGUILayout.Space(12);
 
-            if (GUILayout.Button("Localiser dans le dossier Project"))
+            if (GUILayout.Button("Localiser dans Project"))
             {
-                Selection.activeObject = selectedSurface;
-                EditorGUIUtility.PingObject(selectedSurface);
+                Selection.activeObject = selected;
+                EditorGUIUtility.PingObject(selected);
             }
 
-            EditorGUILayout.Space(5);
-
-            // Bouton de suppression sécurisé
             GUI.backgroundColor = new Color(1f, 0.4f, 0.4f);
-            if (GUILayout.Button("Supprimer cette surface", GUILayout.Height(30)))
+            if (GUILayout.Button("Supprimer", GUILayout.Height(28)) &&
+                EditorUtility.DisplayDialog("Supprimer", $"Supprimer '{selected.surfaceName}' ?", "Oui", "Annuler"))
             {
-                if (EditorUtility.DisplayDialog(
-                    "Confirmer la suppression",
-                    $"Voulez-vous vraiment supprimer définitivement la surface '{selectedSurface.surfaceName}' ?",
-                    "Oui, supprimer",
-                    "Annuler"))
-                {
-                    DeleteSelectedSurface();
-                }
+                DeleteSelected();
             }
             GUI.backgroundColor = Color.white;
         }
         else
         {
-            EditorGUILayout.HelpBox("Sélectionnez une surface à gauche pour modifier ses valeurs ou voir son aperçu.", MessageType.Warning);
+            EditorGUILayout.HelpBox("Sélectionne une surface à gauche.", MessageType.Info);
         }
 
         EditorGUILayout.EndVertical();
-
         EditorGUILayout.EndHorizontal();
 
-        EditorGUILayout.Space(20);
         EditorGUILayout.EndScrollView();
     }
 
-    private void CreateNewSurface()
+    private void SelectSurface(SurfaceTypeSO surface)
     {
-        if (string.IsNullOrEmpty(newSurfaceName)) return;
-
-        EnsureFolderExists(defaultSurfaceFolderPath);
-
-        SurfaceTypeSO newSurface = ScriptableObject.CreateInstance<SurfaceTypeSO>();
-        newSurface.surfaceName = newSurfaceName;
-
-        string assetName = $"Surface_{newSurfaceName}.asset";
-        string path = Path.Combine(defaultSurfaceFolderPath, assetName);
-        
-        path = AssetDatabase.GenerateUniqueAssetPath(path);
-
-        AssetDatabase.CreateAsset(newSurface, path);
-        AssetDatabase.SaveAssets();
-        AssetDatabase.Refresh();
-
-        LoadSurfaces();
-        selectedSurface = newSurface;
+        if (selected == surface) return;
+        selected = surface;
+        if (cachedEditor != null)
+            DestroyImmediate(cachedEditor);
+        cachedEditor = Editor.CreateEditor(selected);
     }
 
-    private void DeleteSelectedSurface()
+    private void CreateSurface()
     {
-        if (selectedSurface == null) return;
-
-        string path = AssetDatabase.GetAssetPath(selectedSurface);
-        
-        AssetDatabase.DeleteAsset(path);
-        AssetDatabase.SaveAssets();
-        AssetDatabase.Refresh();
-
-        selectedSurface = null;
-        cachedEditor = null;
-        LoadSurfaces();
-    }
-
-    private void EnsureFolderExists(string path)
-    {
-        if (AssetDatabase.IsValidFolder(path)) return;
-
-        string[] folders = path.Split('/');
-        string currentPath = folders[0];
-
-        for (int i = 1; i < folders.Length; i++)
+        if (!AssetDatabase.IsValidFolder(DefaultFolder))
         {
-            string nextPath = currentPath + "/" + folders[i];
-            if (!AssetDatabase.IsValidFolder(nextPath))
-            {
-                AssetDatabase.CreateFolder(currentPath, folders[i]);
-            }
-            currentPath = nextPath;
+            Directory.CreateDirectory(DefaultFolder);
+            AssetDatabase.Refresh();
         }
+
+        var asset = CreateInstance<SurfaceTypeSO>();
+        asset.surfaceName = newName;
+        string path = AssetDatabase.GenerateUniqueAssetPath($"{DefaultFolder}/Surface_{newName}.asset");
+
+        AssetDatabase.CreateAsset(asset, path);
+        AssetDatabase.SaveAssets();
+        Refresh();
+        SelectSurface(asset);
+    }
+
+    private void DeleteSelected()
+    {
+        string path = AssetDatabase.GetAssetPath(selected);
+        if (!string.IsNullOrEmpty(path))
+            AssetDatabase.DeleteAsset(path);
+
+        if (cachedEditor != null)
+            DestroyImmediate(cachedEditor);
+        cachedEditor = null;
+        selected = null;
+        Refresh();
     }
 }
-#endif

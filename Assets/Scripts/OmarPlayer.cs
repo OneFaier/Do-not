@@ -117,9 +117,10 @@ public class OmarPlayer : MonoBehaviour
         if (!mainCamera) return false;
 
         Ray ray = mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        Vector3 end = ray.origin + ray.direction * maxReachDistance; //on prend la fin du raycast
 
         if (!Physics.Raycast(ray, out hit, maxReachDistance, climbableLayer) &&
-            !Physics.SphereCast(ray, grabSnapRadius, out hit, maxReachDistance, climbableLayer))
+            !Physics.SphereCast(end, grabSnapRadius, -ray.direction, out hit, maxReachDistance, climbableLayer)) //on fait un sphere cast en partant de la fin du raycast vers nous
             return false;
 
         surface = hit.collider.GetComponentInParent<ClimbableSurface>();
