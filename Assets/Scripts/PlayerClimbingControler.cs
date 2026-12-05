@@ -1,7 +1,7 @@
 using UnityEngine;
 
 [RequireComponent(typeof(HandStamina))]
-public class OmarPlayer : MonoBehaviour
+public class PlayerClimbingControler : MonoBehaviour
 {
     [Header("Références")]
     [SerializeField] private Rigidbody playerRb;
@@ -38,7 +38,7 @@ public class OmarPlayer : MonoBehaviour
     [SerializeField] private Vector3 leftHandIdleOffset = new Vector3(-0.4f, -0.3f, 0.8f);
     [SerializeField] private Vector3 rightHandIdleOffset = new Vector3(0.4f, -0.3f, 0.8f);
 
-    private OmarMovement movement;
+    private PlayerMovement movement;
 
     private bool isLeftGripping;
     private bool isRightGripping;
@@ -73,7 +73,7 @@ public class OmarPlayer : MonoBehaviour
         if (!handStamina) handStamina = GetComponent<HandStamina>();
         if (!handStamina) handStamina = gameObject.AddComponent<HandStamina>();
 
-        movement = GetComponent<OmarMovement>();
+        movement = GetComponent<PlayerMovement>();
     }
 
     private void Update()

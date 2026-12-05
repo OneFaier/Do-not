@@ -4,7 +4,7 @@ using UnityEngine.UI;
 public class ClimbingCrosshair : MonoBehaviour
 {
     [Header("Références")]
-    [SerializeField] private OmarPlayer climbingController;
+    [SerializeField] private PlayerClimbingControler climbingController;
     [SerializeField] private Graphic crosshairGraphic;
 
     [Header("Couleurs")]
