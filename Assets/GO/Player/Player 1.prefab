@@ -289,9 +289,9 @@ MonoBehaviour:
   groundCheckDistance: 1.1
   groundCheckRadius: 0.2
   coyoteTime: 0.35
-  mouseSensitivity: 2
+  mouseSensitivity: 2.5
   maxPitch: 85
-  vaultBoostDuration: 2
+  vaultBoostDuration: 0.01
   bounceControlDelay: 0.25
 --- !u!114 &82332050762618211
 MonoBehaviour:
@@ -313,7 +313,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 64
   handStamina: {fileID: 7076445185205579516}
-  maxReachDistance: 3.5
+  maxReachDistance: 4.5
   grabSnapRadius: 0.35
   pullSpeed: 2.25
   maxClimbSpeed: 10
@@ -323,8 +323,8 @@ MonoBehaviour:
   leftHandCooldown: 0
   rightHandCooldown: 0
   swingForce: 12
-  vaultForce: 10
-  vaultAngle: 55
+  vaultForce: 9
+  vaultAngle: 65
   leftHandIdleOffset: {x: -0.4, y: -0.3, z: 0.8}
   rightHandIdleOffset: {x: 0.4, y: -0.3, z: 0.8}
 --- !u!54 &8061724874943820992
@@ -390,12 +390,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HandStamina
   leftHand:
-    maxHoldTime: 8
+    maxHoldTime: 12
     regenDelay: 0.8
     regenSpeed: 2.5
     minimumGrabStamina: 1
   rightHand:
-    maxHoldTime: 8
+    maxHoldTime: 12
     regenDelay: 0.8
     regenSpeed: 2.5
     minimumGrabStamina: 1
