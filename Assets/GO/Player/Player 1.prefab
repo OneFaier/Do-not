@@ -314,18 +314,18 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 64
   handStamina: {fileID: 7076445185205579516}
-  maxReachDistance: 4.5
+  maxReachDistance: 4
   grabSnapRadius: 0.35
-  pullSpeed: 2.25
-  maxClimbSpeed: 10
+  pullSpeed: 4
+  maxClimbSpeed: 6.5
   minRopeLength: 0.75
   maxRopeLength: 3.75
   grabCooldown: 0
   leftHandCooldown: 0
   rightHandCooldown: 0
-  swingForce: 12
+  swingForce: 20
   vaultForce: 9
-  vaultAngle: 65
+  vaultAngle: 60
   leftHandIdleOffset: {x: -0.4, y: -0.3, z: 0.8}
   rightHandIdleOffset: {x: 0.4, y: -0.3, z: 0.8}
 --- !u!54 &8061724874943820992
