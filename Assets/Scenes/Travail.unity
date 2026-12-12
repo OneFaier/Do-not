@@ -50656,6 +50656,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 82332050762618211, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
+      propertyPath: grabSnapRadius
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 82332050762618211, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
+      propertyPath: maxReachDistance
+      value: 5
+      objectReference: {fileID: 0}
     - target: {fileID: 1917691149608132345, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
       propertyPath: 'targets.Array.data[0]'
       value: 
@@ -50672,6 +50680,10 @@ PrefabInstance:
       propertyPath: 'targets.Array.data[3]'
       value: 
       objectReference: {fileID: 952417873}
+    - target: {fileID: 4395805619860072332, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
+      propertyPath: airControl
+      value: 5
+      objectReference: {fileID: 0}
     - target: {fileID: 7095123624243484595, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
       propertyPath: m_Name
       value: Player 1
