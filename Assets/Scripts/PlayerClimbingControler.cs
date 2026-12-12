@@ -159,7 +159,6 @@ public class PlayerClimbingControler : MonoBehaviour
 
                 currentRopeLength = Mathf.Clamp(currentRopeLength, minRopeLength, maxRopeLength);
 
-                playerRb.linearVelocity *= 0.3f;
                 grabTimer = grabCooldown;
 
                 SurfaceTypeSO type = GetSurfaceType(surface);
@@ -318,6 +317,8 @@ public class PlayerClimbingControler : MonoBehaviour
         float currentDist = Vector3.Distance(transform.position, centerOfGrip);
         Vector3 dirToGrip = (centerOfGrip - transform.position).normalized;
         Vector3 currentVel = playerRb.linearVelocity;
+        // Le plafond limite l'accélération du balancement sans écraser un élan déjà acquis.
+        float speedLimit = Mathf.Max(maxClimbSpeed, currentVel.magnitude);
 
         currentVel += Physics.gravity * Time.fixedDeltaTime;
 
@@ -348,7 +349,7 @@ public class PlayerClimbingControler : MonoBehaviour
         Vector3 swingDir = (camRight * Input.GetAxis("Horizontal") + camForward * Input.GetAxis("Vertical")).normalized;
         currentVel += swingDir * (swingForce * Time.fixedDeltaTime);
         currentVel *= 0.98f;
-        currentVel = Vector3.ClampMagnitude(currentVel, maxClimbSpeed);
+        currentVel = Vector3.ClampMagnitude(currentVel, speedLimit);
 
         playerRb.linearVelocity = currentVel;
     }

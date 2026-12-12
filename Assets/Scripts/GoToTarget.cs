@@ -1,9 +1,12 @@
+using System;
 using UnityEngine;
 
 public class GoToTarget : MonoBehaviour
 {
-    [Tooltip("Cible n°1 = touche 1, cible n°2 = touche 2, etc. (max 9)")]
     public Transform[] targets;
+
+    [Tooltip("Chaque touche correspond à la cible du même index. None désactive le raccourci.")]
+    [SerializeField] private KeyCode[] targetKeys = Array.Empty<KeyCode>();
 
     [Header("Déplacement")]
     public bool smooth = false;     // false = téléportation instantanée
@@ -11,12 +14,36 @@ public class GoToTarget : MonoBehaviour
 
     private Transform currentTarget;
 
+    private void OnValidate()
+    {
+        ResizeTargetKeys();
+    }
+
+    private void Awake()
+    {
+        ResizeTargetKeys();
+    }
+
+    private void ResizeTargetKeys()
+    {
+        int previousCount = targetKeys?.Length ?? 0;
+        int targetCount = targets?.Length ?? 0;
+        Array.Resize(ref targetKeys, targetCount);
+
+        for (int i = previousCount; i < Mathf.Min(targetCount, 9); i++)
+            targetKeys[i] = KeyCode.Alpha1 + i;
+    }
+
     void Update()
     {
-        // Détecte les touches 1 à 9 (clavier principal + pavé numérique)
-        for (int i = 0; i < targets.Length && i < 9; i++)
+        int targetCount = targets?.Length ?? 0;
+        if (targetKeys.Length != targetCount)
+            ResizeTargetKeys();
+
+        for (int i = 0; i < targetCount; i++)
         {
-            if (Input.GetKeyDown(KeyCode.Alpha1 + i) || Input.GetKeyDown(KeyCode.Keypad1 + i))
+            KeyCode key = targetKeys[i];
+            if (key != KeyCode.None && Input.GetKeyDown(key))
             {
                 GoTo(targets[i]);
             }

@@ -27,8 +27,9 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float mouseSensitivity = 2f;
     [SerializeField] private float maxPitch = 85f;
 
-    [Header("Poussée horizontale du vault")]
-    [Min(0.01f)]
+    [Header("Contrôle aérien du vault")]
+    [Tooltip("Durée pendant laquelle la direction de l'éjection est protégée du contrôle aérien.")]
+    [Min(0f)]
     [SerializeField] private float vaultBoostDuration = 0.3f;
 
     [Header("Rebond des surfaces")]
@@ -40,11 +41,10 @@ public class PlayerMovement : MonoBehaviour
 
     private float cameraPitch;
     private bool isGrounded;
+    private bool isAscendingFromJump;
     private float coyoteTimeCounter;
 
-    private Vector3 vaultHorizontalVelocity;
     private float vaultBoostRemaining;
-    private float activeVaultBoostDuration;
 
     private float bounceTimer;
 
@@ -72,14 +72,13 @@ public class PlayerMovement : MonoBehaviour
     private void Update()
     {
         HandleMouseLook();
-        CheckGrounded();
 
-        if (isGrounded)
+        if (isGrounded && !IsClimbing && bounceTimer <= 0f)
             coyoteTimeCounter = coyoteTime;
         else
-            coyoteTimeCounter -= Time.deltaTime;
+            coyoteTimeCounter = Mathf.Max(0f, coyoteTimeCounter - Time.deltaTime);
 
-        if (coyoteTimeCounter > 0f
+        if ((isGrounded || coyoteTimeCounter > 0f)
             && Input.GetButtonDown("Jump")
             && !IsClimbing
             && rb.useGravity
@@ -91,6 +90,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void FixedUpdate()
     {
+        CheckGrounded();
         HandleMovement();
         ApplyExtraGravity();
 
@@ -134,6 +134,14 @@ public class PlayerMovement : MonoBehaviour
         if (bounceTimer > 0f)
             return;
 
+        if (isGrounded)
+            CancelVaultBoost();
+        else if (vaultBoostRemaining > 0f)
+        {
+            vaultBoostRemaining = Mathf.Max(0f, vaultBoostRemaining - Time.fixedDeltaTime);
+            return;
+        }
+
         Vector3 inputDir = GetInputDirection();
         Vector3 currentVelocity = rb.linearVelocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
@@ -143,18 +151,6 @@ public class PlayerMovement : MonoBehaviour
         if (isGrounded)
         {
             Vector3 targetVelocity = inputDir * moveSpeed;
-
-            if (vaultBoostRemaining > 0f)
-            {
-                float remainingRatio = Mathf.Clamp01(
-                    vaultBoostRemaining / activeVaultBoostDuration);
-
-                targetVelocity += vaultHorizontalVelocity * remainingRatio;
-
-                vaultBoostRemaining = Mathf.Max(
-                    0f,
-                    vaultBoostRemaining - Time.fixedDeltaTime);
-            }
 
             finalHorizontalVelocity = Vector3.Lerp(
                 horizontalVelocity,
@@ -208,30 +204,22 @@ public class PlayerMovement : MonoBehaviour
 
         Vector3 vaultVelocity = impulse / rb.mass;
 
-        vaultHorizontalVelocity = new Vector3(
-            vaultVelocity.x,
-            0f,
-            vaultVelocity.z);
-
-        activeVaultBoostDuration =
-            Mathf.Max(0.01f, vaultBoostDuration);
-
-        vaultBoostRemaining = activeVaultBoostDuration;
-
+        vaultBoostRemaining = Mathf.Max(0f, vaultBoostDuration);
         Vector3 currentVel = rb.linearVelocity;
         Vector3 velocity = new Vector3(
-            currentVel.x + vaultHorizontalVelocity.x,
+            currentVel.x + vaultVelocity.x,
             vaultVelocity.y,
-            currentVel.z + vaultHorizontalVelocity.z);
+            currentVel.z + vaultVelocity.z);
 
         rb.linearVelocity = velocity;
+        isGrounded = false;
+        isAscendingFromJump = vaultVelocity.y > 0f;
 
         coyoteTimeCounter = 0f;
     }
 
     public void CancelVaultBoost()
     {
-        vaultHorizontalVelocity = Vector3.zero;
         vaultBoostRemaining = 0f;
     }
 
@@ -239,20 +227,32 @@ public class PlayerMovement : MonoBehaviour
     {
         CancelVaultBoost();
         bounceTimer = 0f;
+        coyoteTimeCounter = 0f;
     }
 
     private void CheckGrounded()
     {
+        // Le détecteur peut encore voir le sol alors que le joueur vient de décoller.
+        if (isAscendingFromJump && rb.linearVelocity.y > 0f)
+        {
+            isGrounded = false;
+            return;
+        }
+
+        isAscendingFromJump = false;
         isGrounded = Physics.SphereCast(
             transform.position,
             groundCheckRadius,
             Vector3.down,
-            out RaycastHit hit,
+            out _,
             groundCheckDistance);
     }
 
     private void Jump()
     {
+        isGrounded = false;
+        isAscendingFromJump = jumpForce > 0f;
+        coyoteTimeCounter = 0f;
         rb.linearVelocity = new Vector3(
             rb.linearVelocity.x,
             jumpForce,
