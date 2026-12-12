@@ -50656,6 +50656,22 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 1917691149608132345, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
+      propertyPath: 'targets.Array.data[0]'
+      value: 
+      objectReference: {fileID: 446226829}
+    - target: {fileID: 1917691149608132345, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
+      propertyPath: 'targets.Array.data[1]'
+      value: 
+      objectReference: {fileID: 1988989099}
+    - target: {fileID: 1917691149608132345, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
+      propertyPath: 'targets.Array.data[2]'
+      value: 
+      objectReference: {fileID: 474622214}
+    - target: {fileID: 1917691149608132345, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
+      propertyPath: 'targets.Array.data[3]'
+      value: 
+      objectReference: {fileID: 952417873}
     - target: {fileID: 7095123624243484595, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
       propertyPath: m_Name
       value: Player 1
@@ -50703,10 +50719,7 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 7095123624243484595, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1865252969}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
 --- !u!43 &803516105
 Mesh:
@@ -54424,11 +54437,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1027145383}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1037627526 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 7095123624243484595, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
-  m_PrefabInstance: {fileID: 777247290}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1068785388
 GameObject:
   m_ObjectHideFlags: 0
@@ -104134,7 +104142,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 82332050762618211, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
   m_PrefabInstance: {fileID: 777247290}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1037627526}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b07611016807324498afe5f79159e9d8, type: 3}
@@ -104145,32 +104153,12 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 7076445185205579516, guid: b1bf753ba39ab98428bc883e83dd0af7, type: 3}
   m_PrefabInstance: {fileID: 777247290}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1037627526}
+  m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fb890d215d9d69949bbdbbc8fe6e0ca4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HandStamina
---- !u!114 &1865252969
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1037627526}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3247fe7289f2cc74681eb6a090ec1f96, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::GoToTarget
-  targets:
-  - {fileID: 446226829}
-  - {fileID: 1988989099}
-  - {fileID: 474622214}
-  - {fileID: 952417873}
-  targetKeys: 31000000320000003300000034000000
-  smooth: 0
-  speed: 10
 --- !u!1 &1866174602
 GameObject:
   m_ObjectHideFlags: 0

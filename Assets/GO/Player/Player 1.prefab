@@ -242,6 +242,7 @@ GameObject:
   - component: {fileID: 8359101331311082490}
   - component: {fileID: 7076445185205579516}
   - component: {fileID: 4552828678474602988}
+  - component: {fileID: 1917691149608132345}
   m_Layer: 0
   m_Name: Player 1
   m_TagString: Untagged
@@ -292,7 +293,7 @@ MonoBehaviour:
   coyoteTime: 0.35
   mouseSensitivity: 2.5
   maxPitch: 85
-  vaultBoostDuration: 0.01
+  vaultBoostDuration: 0.5
   bounceControlDelay: 0.25
 --- !u!114 &82332050762618211
 MonoBehaviour:
@@ -423,6 +424,26 @@ MonoBehaviour:
   outlineColor: {r: 0.2, g: 1, b: 0.4, a: 1}
   lineWidth: 0.03
   lineMaterial: {fileID: 0}
+--- !u!114 &1917691149608132345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7095123624243484595}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3247fe7289f2cc74681eb6a090ec1f96, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoToTarget
+  targets:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  targetKeys: 31000000320000003300000034000000
+  smooth: 0
+  speed: 10
 --- !u!1 &8071345582218301100
 GameObject:
   m_ObjectHideFlags: 0
