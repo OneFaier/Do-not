@@ -3,48 +3,68 @@ using UnityEngine;
 public class PlayerMovement : MonoBehaviour
 {
     [Header("Références")]
-    [Tooltip("Référence au Rigidbody du joueur pour la gestion de la physique.")]
     [SerializeField] private Rigidbody rb;
-    [Tooltip("Référence à la caméra principale pour orienter les mouvements par rapport à la vue.")]
     [SerializeField] private Transform cameraTransform;
 
-    [Header("Déplacement & Inertie")]
-    [Tooltip("Vitesse maximale de déplacement au sol.")]
+    [Header("Déplacement Sol & Air")]
     [SerializeField] private float moveSpeed = 5f;
-    [Tooltip("Force appliquée lors d'une impulsion de saut.")]
     [SerializeField] private float jumpForce = 5f;
-    [Tooltip("Vitesse d'accélération et de réactivité au sol (Lerp).")]
-    [SerializeField] private float groundAcceleration = 15f; 
+    [SerializeField] private float groundAcceleration = 15f;
     [Range(0f, 10f)]
-    [Tooltip("Maîtrise de la trajectoire en l'air (0 = inertie pure, 10  = contrôle total immédiat).")]
-    [SerializeField] private float airControl = 0.3f;        
-    
+    [SerializeField] private float airControl = 0.3f;
+
+    [Header("Gravité du joueur")]
+    [Tooltip("1 = normale. Active uniquement hors escalade.")]
+    [Min(0f)]
+    [SerializeField] private float gravityMultiplier = 1.5f;
+
     [Header("Détection Sol")]
-    [Tooltip("Distance du Raycast/SphereCast pour détecter le sol.")]
     [SerializeField] private float groundCheckDistance = 1.1f;
-    [Tooltip("Rayon de la sphère pour la détection du sol.")]
     [SerializeField] private float groundCheckRadius = 0.2f;
-    [Tooltip("Temps de tolérance pour sauter juste après avoir quitté un bord (Coyote Time).")]
     [SerializeField] private float coyoteTime = 0.2f;
 
     [Header("Caméra")]
-    [Tooltip("Sensibilité de la souris pour la vue FPS.")]
     [SerializeField] private float mouseSensitivity = 2f;
-    [Tooltip("Angle maximal de rotation verticale (haut/bas) de la caméra.")]
     [SerializeField] private float maxPitch = 85f;
 
-    // Variables privées d'état
-    private float cameraPitch = 0f;
+    [Header("Contrôle aérien du vault")]
+    [Tooltip("Durée pendant laquelle la direction de l'éjection est protégée du contrôle aérien.")]
+    [Min(0f)]
+    [SerializeField] private float vaultBoostDuration = 0.3f;
+
+    [Header("Rebond des surfaces")]
+    [Tooltip("Durée pendant laquelle ZQSD ne remplace pas la vitesse du rebond.")]
+    [Min(0f)]
+    [SerializeField] private float bounceControlDelay = 0.25f;
+
+    private PlayerClimbingControler climbing;
+
+    private float cameraPitch;
     private bool isGrounded;
+    private bool isAscendingFromJump;
     private float coyoteTimeCounter;
-    private float bounceTimer = 0f; // Empêche les interférences du sol pendant un rebond physique
+
+    private float vaultBoostRemaining;
+
+    private float bounceTimer;
+
+    private bool IsClimbing
+    {
+        get
+        {
+            return climbing != null
+                ? climbing.IsClimbing
+                : !rb.useGravity;
+        }
+    }
 
     private void Start()
     {
-        // Récupération automatique du Rigidbody s'il n'est pas assigné
-        if (!rb) rb = GetComponent<Rigidbody>();
+        if (!rb)
+            rb = GetComponent<Rigidbody>();
 
-        // Verrouillage et masquage du curseur pour l'immersion FPS
+        climbing = GetComponent<PlayerClimbingControler>();
+
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
     }
@@ -52,23 +72,17 @@ public class PlayerMovement : MonoBehaviour
     private void Update()
     {
         HandleMouseLook();
-        CheckGrounded();
 
-        // Décompte du timer de rebond
-        if (bounceTimer > 0f) bounceTimer -= Time.deltaTime;
-
-        // Gestion du Coyote Time (maintien du saut hors du sol temporairement)
-        if (isGrounded)
-        {
+        if (isGrounded && !IsClimbing && bounceTimer <= 0f)
             coyoteTimeCounter = coyoteTime;
-        }
         else
-        {
-            coyoteTimeCounter -= Time.deltaTime;
-        }
+            coyoteTimeCounter = Mathf.Max(0f, coyoteTimeCounter - Time.deltaTime);
 
-        // Déclenchement du saut si les conditions sont réunies
-        if (coyoteTimeCounter > 0f && Input.GetButtonDown("Jump") && rb.useGravity)
+        if ((isGrounded || coyoteTimeCounter > 0f)
+            && Input.GetButtonDown("Jump")
+            && !IsClimbing
+            && rb.useGravity
+            && bounceTimer <= 0f)
         {
             Jump();
         }
@@ -76,109 +90,207 @@ public class PlayerMovement : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // Exécution des calculs physiques à intervalles réguliers
+        CheckGrounded();
         HandleMovement();
+        ApplyExtraGravity();
+
+        if (bounceTimer > 0f)
+        {
+            bounceTimer = Mathf.Max(
+                0f,
+                bounceTimer - Time.fixedDeltaTime);
+        }
     }
 
-    /// <summary>
-    /// Gère la rotation de la caméra (pitch) et du corps du joueur (yaw) via la souris.
-    /// </summary>
     private void HandleMouseLook()
     {
         float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
         float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
 
-        // Rotation horizontale (fait pivoter tout le GameObject du joueur)
         transform.Rotate(Vector3.up * mouseX);
 
-        // Rotation verticale (limitée par maxPitch pour éviter de casser la nuque)
         cameraPitch -= mouseY;
         cameraPitch = Mathf.Clamp(cameraPitch, -maxPitch, maxPitch);
+
         cameraTransform.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
     }
 
-    /// <summary>
-    /// Gère les déplacements fluides, l'inertie horizontale et l'air control.
-    /// </summary>
-    private void HandleMovement()
+    private Vector3 GetInputDirection()
     {
-        // Si la gravité est coupée (en train d'escalader) ou en plein rebond, on ignore ce script
-        if (!rb.useGravity || bounceTimer > 0f) return;
-
-        // Récupération des entrées utilisateur brutes (pas de lissage d'input)
         float moveX = Input.GetAxisRaw("Horizontal");
         float moveZ = Input.GetAxisRaw("Vertical");
-        Vector3 inputDir = (transform.right * moveX + transform.forward * moveZ).normalized;
 
-        // --- PHYSIQUE : Isolation de l'inertie horizontale ---
+        return (transform.right * moveX + transform.forward * moveZ).normalized;
+    }
+
+    private void HandleMovement()
+    {
+        if (IsClimbing || !rb.useGravity)
+        {
+            CancelVaultBoost();
+            return;
+        }
+
+        if (bounceTimer > 0f)
+            return;
+
+        if (isGrounded)
+            CancelVaultBoost();
+        else if (vaultBoostRemaining > 0f)
+        {
+            vaultBoostRemaining = Mathf.Max(0f, vaultBoostRemaining - Time.fixedDeltaTime);
+            return;
+        }
+
+        Vector3 inputDir = GetInputDirection();
         Vector3 currentVelocity = rb.linearVelocity;
         Vector3 horizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
-        
-        // Vitesse cible vers laquelle le joueur souhaite aller selon ses inputs
-        Vector3 targetVelocity = inputDir * moveSpeed;
+
         Vector3 finalHorizontalVelocity;
 
         if (isGrounded)
         {
-            // --- CALCUL PHYSIQUE (AU SOL) : Accélération/Décélération réactive ---
-            finalHorizontalVelocity = Vector3.Lerp(horizontalVelocity, targetVelocity, groundAcceleration * Time.fixedDeltaTime);
+            Vector3 targetVelocity = inputDir * moveSpeed;
+
+            finalHorizontalVelocity = Vector3.Lerp(
+                horizontalVelocity,
+                targetVelocity,
+                groundAcceleration * Time.fixedDeltaTime);
         }
         else
         {
-            // --- CALCUL PHYSIQUE (EN L'AIR) : Air Control et conservation d'élan ---
-            Vector3 airVelocity = Vector3.Lerp(horizontalVelocity, targetVelocity, airControl * Time.fixedDeltaTime);
-            
-            // Si aucune touche n'est pressée en l'air, on conserve 100% de l'élan pur (pas de freinage artificiel)
-            if (inputDir.magnitude < 0.1f)
+            // --- EN L'AIR : Réorientation (Steering) sans accélération infinie ---
+            if (inputDir.magnitude > 0.1f)
             {
-                finalHorizontalVelocity = horizontalVelocity;
+                float currentMag = horizontalVelocity.magnitude;
+                // Si la vitesse actuelle est supérieure à moveSpeed (ex: après un swing), 
+                // on la conserve comme référence pour ne pas l'écraser ni l'amplifier.
+                float targetMag = Mathf.Max(moveSpeed, currentMag);
+                Vector3 targetVelocity = inputDir * targetMag;
+
+                horizontalVelocity = Vector3.Lerp(
+                    horizontalVelocity,
+                    targetVelocity,
+                    airControl * Time.fixedDeltaTime);
             }
-            else
-            {
-                finalHorizontalVelocity = airVelocity;
-            }
+
+            finalHorizontalVelocity = horizontalVelocity;
         }
 
-        // Réapplication de la vélocité calculée tout en préservant la vitesse verticale (gravité, chute, etc.)
-        rb.linearVelocity = new Vector3(finalHorizontalVelocity.x, currentVelocity.y, finalHorizontalVelocity.z);
+        rb.linearVelocity = new Vector3(
+            finalHorizontalVelocity.x,
+            currentVelocity.y,
+            finalHorizontalVelocity.z);
     }
 
-    /// <summary>
-    /// Vérifie si le joueur touche le sol à l'aide d'un SphereCast orienté vers le bas.
-    /// </summary>
+    private void ApplyExtraGravity()
+    {
+        if (IsClimbing || !rb.useGravity)
+            return;
+
+        Vector3 extraGravity =
+            Physics.gravity
+            * (Mathf.Max(0f, gravityMultiplier) - 1f);
+
+        rb.AddForce(extraGravity, ForceMode.Acceleration);
+    }
+
+    public void ApplyVaultImpulse(Vector3 impulse)
+    {
+        if (!rb)
+            rb = GetComponent<Rigidbody>();
+
+        bounceTimer = 0f;
+
+        Vector3 vaultVelocity = impulse / rb.mass;
+
+        vaultBoostRemaining = Mathf.Max(0f, vaultBoostDuration);
+        Vector3 currentVel = rb.linearVelocity;
+        Vector3 velocity = new Vector3(
+            currentVel.x + vaultVelocity.x,
+            vaultVelocity.y,
+            currentVel.z + vaultVelocity.z);
+
+        rb.linearVelocity = velocity;
+        isGrounded = false;
+        isAscendingFromJump = vaultVelocity.y > 0f;
+
+        coyoteTimeCounter = 0f;
+    }
+
+    public void CancelVaultBoost()
+    {
+        vaultBoostRemaining = 0f;
+    }
+
+    public void NotifyGrabbed()
+    {
+        CancelVaultBoost();
+        bounceTimer = 0f;
+        coyoteTimeCounter = 0f;
+    }
+
     private void CheckGrounded()
     {
-        isGrounded = Physics.SphereCast(transform.position, groundCheckRadius, Vector3.down, out RaycastHit hit, groundCheckDistance);
+        // Le détecteur peut encore voir le sol alors que le joueur vient de décoller.
+        if (isAscendingFromJump && rb.linearVelocity.y > 0f)
+        {
+            isGrounded = false;
+            return;
+        }
+
+        isAscendingFromJump = false;
+        isGrounded = Physics.SphereCast(
+            transform.position,
+            groundCheckRadius,
+            Vector3.down,
+            out _,
+            groundCheckDistance);
     }
 
-    /// <summary>
-    /// Applique une impulsion verticale instantanée pour le saut.
-    /// </summary>
     private void Jump()
     {
-        rb.linearVelocity = new Vector3(rb.linearVelocity.x, jumpForce, rb.linearVelocity.z);
+        isGrounded = false;
+        isAscendingFromJump = jumpForce > 0f;
+        coyoteTimeCounter = 0f;
+        rb.linearVelocity = new Vector3(
+            rb.linearVelocity.x,
+            jumpForce,
+            rb.linearVelocity.z);
     }
-    
-    /// <summary>
-    /// Gère les collisions avec l'environnement, notamment les surfaces rebondissantes (SurfaceTypeSO).
-    /// </summary>
+
     private void OnCollisionEnter(Collision collision)
     {
-        ClimbableSurface surface = collision.collider.GetComponent<ClimbableSurface>();
-    
-        if (surface != null && surface.SurfaceType != null && surface.SurfaceType.hasBounce)
-        {
-            // Récupération de la normale du point d'impact exact
-            Vector3 contactNormal = collision.contacts[0].normal;
+        ClimbableSurface surface =
+            collision.collider.GetComponentInParent<ClimbableSurface>();
 
-            // Annulation de la vélocité pour repartir proprement sur le rebond
-            rb.linearVelocity = Vector3.zero;
+        if (surface == null)
+            return;
 
-            // --- PHYSIQUE : Application d'une impulsion de rebond orientée par la normale ---
-            rb.AddForce(contactNormal * surface.SurfaceType.bounceForce, ForceMode.Impulse);
+        SurfaceTypeSO type = surface.SurfaceType;
 
-            // Verrouillage temporaire du mouvement au sol pour laisser l'impulsion s'exprimer
-            bounceTimer = 0.25f;
-        }
+        if (type == null || !type.hasBounce)
+            return;
+
+        if (collision.contactCount == 0)
+            return;
+
+        if (climbing)
+            climbing.ReleaseForBounce();
+
+        CancelVaultBoost();
+
+        Vector3 contactNormal = collision.GetContact(0).normal;
+
+        rb.useGravity = true;
+        rb.linearVelocity = Vector3.zero;
+
+        rb.AddForce(
+            contactNormal * Mathf.Max(0f, type.bounceForce),
+            ForceMode.Impulse);
+
+        bounceTimer = Mathf.Max(0f, bounceControlDelay);
+        coyoteTimeCounter = 0f;
+        isGrounded = false;
     }
 }

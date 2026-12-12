@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 5482071481093233847}
   - component: {fileID: 5619647844002998149}
   - component: {fileID: 5564464393545774806}
+  - component: {fileID: 7726959612175998745}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -64,7 +65,7 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: 0.3
+  near clip plane: 0.1
   far clip plane: 1000
   field of view: 85.4
   orthographic: 0
@@ -92,6 +93,50 @@ AudioListener:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1253248377231455772}
   m_Enabled: 1
+--- !u!114 &7726959612175998745
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1253248377231455772}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 0
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
 --- !u!1 &3552258480778680409
 GameObject:
   m_ObjectHideFlags: 0
@@ -196,6 +241,8 @@ GameObject:
   - component: {fileID: 8061724874943820992}
   - component: {fileID: 8359101331311082490}
   - component: {fileID: 7076445185205579516}
+  - component: {fileID: 4552828678474602988}
+  - component: {fileID: 1917691149608132345}
   m_Layer: 0
   m_Name: Player 1
   m_TagString: Untagged
@@ -244,9 +291,9 @@ MonoBehaviour:
   groundCheckDistance: 1.1
   groundCheckRadius: 0.2
   coyoteTime: 0.35
-  mouseSensitivity: 2
+  mouseSensitivity: 2.5
   maxPitch: 85
-  vaultBoostDuration: 2
+  vaultBoostDuration: 0.5
   bounceControlDelay: 0.25
 --- !u!114 &82332050762618211
 MonoBehaviour:
@@ -268,16 +315,18 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 64
   handStamina: {fileID: 7076445185205579516}
-  maxReachDistance: 3.5
-  pullSpeed: 2.25
+  maxReachDistance: 4
+  grabSnapRadius: 0.35
+  pullSpeed: 4
+  maxClimbSpeed: 6.5
   minRopeLength: 0.75
   maxRopeLength: 3.75
   grabCooldown: 0
   leftHandCooldown: 0
   rightHandCooldown: 0
-  swingForce: 12
-  vaultForce: 10
-  vaultAngle: 55
+  swingForce: 20
+  vaultForce: 9
+  vaultAngle: 60
   leftHandIdleOffset: {x: -0.4, y: -0.3, z: 0.8}
   rightHandIdleOffset: {x: 0.4, y: -0.3, z: 0.8}
 --- !u!54 &8061724874943820992
@@ -343,12 +392,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HandStamina
   leftHand:
-    maxHoldTime: 8
+    maxHoldTime: 12
     regenDelay: 0.8
     regenSpeed: 2.5
     minimumGrabStamina: 1
   rightHand:
-    maxHoldTime: 8
+    maxHoldTime: 12
     regenDelay: 0.8
     regenSpeed: 2.5
     minimumGrabStamina: 1
@@ -360,6 +409,41 @@ MonoBehaviour:
   colorProgression: 1
   leftCurrentStamina: 0
   rightCurrentStamina: 0
+--- !u!114 &4552828678474602988
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7095123624243484595}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3fa342092ba64e141b41d3a353c9d822, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GrabTargetOutline
+  outlineColor: {r: 0.2, g: 1, b: 0.4, a: 1}
+  lineWidth: 0.03
+  lineMaterial: {fileID: 0}
+--- !u!114 &1917691149608132345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7095123624243484595}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3247fe7289f2cc74681eb6a090ec1f96, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GoToTarget
+  targets:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  targetKeys: 31000000320000003300000034000000
+  smooth: 0
+  speed: 10
 --- !u!1 &8071345582218301100
 GameObject:
   m_ObjectHideFlags: 0
