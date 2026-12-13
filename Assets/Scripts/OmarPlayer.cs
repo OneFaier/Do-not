@@ -19,17 +19,12 @@ public class OmarPlayer : MonoBehaviour
     [SerializeField] private float maxRopeLength = 10f;
 
     [Header("Aide à la visée")]
-    [Tooltip(
-        "Rayon du disque autour du viseur, en pourcentage " +
-        "de la hauteur de l'écran.")]
-    [Range(0f, 10f)]
+    [Tooltip("Rayon du disque autour du viseur, en pourcentage de la hauteur de l'écran.")]
+    [Range(0f, 15f)]
     [SerializeField] private float grabAssistRadiusPercent = 1.5f;
 
-    [Tooltip(
-        "Inclure les prises et les obstacles. " +
-        "Exclure les colliders du joueur et des mains.")]
-    [SerializeField] private LayerMask grabDetectionLayers =
-        Physics.DefaultRaycastLayers;
+    [Tooltip("Calques interrogés par les rayons de détection. Exclure les colliders du joueur et des mains.")]
+    [SerializeField] private LayerMask grabDetectionLayers = Physics.DefaultRaycastLayers;
 
     [Header("Cooldowns")]
     [SerializeField] private float grabCooldown = 0.15f;
@@ -79,8 +74,7 @@ public class OmarPlayer : MonoBehaviour
     private float leftCooldownTimer;
     private float rightCooldownTimer;
 
-    public bool IsClimbing =>
-        isLeftGripping || isRightGripping;
+    public bool IsClimbing => isLeftGripping || isRightGripping;
 
     private void Start()
     {
@@ -148,19 +142,14 @@ public class OmarPlayer : MonoBehaviour
         HandleClimbingPhysics();
     }
 
-    private SurfaceTypeSO GetSurfaceType(
-        ClimbableSurface surface)
+    private SurfaceTypeSO GetSurfaceType(ClimbableSurface surface)
     {
-        return surface != null
-            ? surface.SurfaceType
-            : null;
+        return surface != null ? surface.SurfaceType : null;
     }
 
-    private bool CanClimbSurface(
-        ClimbableSurface surface)
+    private bool CanClimbSurface(ClimbableSurface surface)
     {
         SurfaceTypeSO type = GetSurfaceType(surface);
-
         return type == null || type.canClimb;
     }
 
@@ -174,17 +163,16 @@ public class OmarPlayer : MonoBehaviour
         if (!mainCamera || maxReachDistance <= 0f)
             return false;
 
-        Vector3 viewportCenter =
-            new Vector3(0.5f, 0.5f, 0f);
+        Vector3 viewportCenter = new Vector3(0.5f, 0.5f, 0f);
+        Ray centerRay = mainCamera.ViewportPointToRay(viewportCenter);
 
-        Ray centerRay =
-            mainCamera.ViewportPointToRay(viewportCenter);
-
-        // Même origine de référence pour toutes les prises.
         Vector3 reachOrigin = centerRay.origin;
+        float maxReachSquared = maxReachDistance * maxReachDistance;
 
-        // 1. Le rayon central identifie ce qui est directement visé,
-        // même au-delà de la portée d'accroche.
+        // Un collider visé hors de portée sera exclu du snap.
+        // Les autres colliders pourront toujours être proposés.
+        Collider excludedCollider = null;
+
         if (Physics.Raycast(
             centerRay,
             out RaycastHit centerHit,
@@ -192,42 +180,46 @@ public class OmarPlayer : MonoBehaviour
             grabDetectionLayers,
             QueryTriggerInteraction.Ignore))
         {
-            // Si la cible centrale est hors de portée ou invalide,
-            // refuse l'accroche sans chercher une prise sur le côté.
-            if (!IsValidGrabHit(
-                centerHit,
-                reachOrigin,
-                out ClimbableSurface centerSurface))
+            float centerDistanceSquared =
+                (centerHit.point - reachOrigin).sqrMagnitude;
+
+            if (centerDistanceSquared <= maxReachSquared)
             {
-                return false;
+                // Une cible directement visée et à portée
+                // conserve la priorité.
+                if (!IsValidGrabHit(
+                    centerHit,
+                    reachOrigin,
+                    out ClimbableSurface centerSurface))
+                {
+                    return false;
+                }
+
+                hit = centerHit;
+                surface = centerSurface;
+                return true;
             }
 
-            hit = centerHit;
-            surface = centerSurface;
-
-            return true;
+            // La cible centrale est trop loin :
+            // on interdit uniquement le snap sur ce même collider.
+            excludedCollider = centerHit.collider;
         }
 
-        // 2. Le centre vise le vide.
-        // Recherche seulement dans un disque autour du viseur.
         float radiusY =
             Mathf.Max(0f, grabAssistRadiusPercent) / 100f;
 
         if (radiusY <= 0f)
             return false;
 
-        // Correction du ratio de l'image pour garder un disque rond.
         float radiusX =
             radiusY / Mathf.Max(0.0001f, mainCamera.aspect);
 
         const int ringCount = 3;
         const int samplesPerRing = 24;
 
-        // Cercles parcourus du centre vers l'extérieur.
         for (int ring = 1; ring <= ringCount; ring++)
         {
-            float ringRatio =
-                (float)ring / ringCount;
+            float ringRatio = (float)ring / ringCount;
 
             bool found = false;
             float bestDistanceSquared = Mathf.Infinity;
@@ -258,8 +250,14 @@ public class OmarPlayer : MonoBehaviour
                     continue;
                 }
 
-                // Le premier obstacle touché doit être une prise valide.
-                // Le rayon ne traverse pas cet obstacle.
+                // Empêche de viser trop loin sur un poteau
+                // et d'attraper une partie proche du même poteau.
+                if (excludedCollider != null
+                    && candidateHit.collider == excludedCollider)
+                {
+                    continue;
+                }
+
                 if (!IsValidGrabHit(
                     candidateHit,
                     reachOrigin,
@@ -271,8 +269,6 @@ public class OmarPlayer : MonoBehaviour
                 float distanceSquared =
                     (candidateHit.point - reachOrigin).sqrMagnitude;
 
-                // Sur un même cercle, privilégie la prise
-                // la plus proche du joueur.
                 if (!found || distanceSquared < bestDistanceSquared)
                 {
                     found = true;
@@ -283,13 +279,12 @@ public class OmarPlayer : MonoBehaviour
                 }
             }
 
-            // Priorité au premier cercle contenant une prise :
-            // il est plus proche du centre du viseur.
+            // Le premier anneau contenant une prise valide
+            // conserve la priorité.
             if (found)
             {
                 hit = bestHit;
                 surface = bestSurface;
-
                 return true;
             }
         }
@@ -307,27 +302,19 @@ public class OmarPlayer : MonoBehaviour
         if (!candidateHit.collider)
             return false;
 
-        // Vérifie la distance réelle du point d'accroche.
         float distanceSquared =
             (candidateHit.point - reachOrigin).sqrMagnitude;
 
-        if (distanceSquared >
-            maxReachDistance * maxReachDistance)
-        {
+        if (distanceSquared > maxReachDistance * maxReachDistance)
             return false;
-        }
 
-        // Les obstacles peuvent bloquer les rayons,
-        // mais seuls les layers grimpables autorisent une prise.
-        int hitLayer =
-            candidateHit.collider.gameObject.layer;
+        int hitLayer = candidateHit.collider.gameObject.layer;
 
         if ((climbableLayer.value & (1 << hitLayer)) == 0)
             return false;
 
         surface =
-            candidateHit.collider
-                .GetComponentInParent<ClimbableSurface>();
+            candidateHit.collider.GetComponentInParent<ClimbableSurface>();
 
         return CanClimbSurface(surface);
     }
@@ -355,21 +342,17 @@ public class OmarPlayer : MonoBehaviour
                 out ClimbableSurface surface))
             {
                 isGripping = true;
-
                 grabPoint = hit.point;
                 grabNormal = hit.normal;
-
                 handSurface = surface;
                 handCollider = hit.collider;
-
                 grabDuration = 0f;
 
                 if (movement)
                     movement.NotifyGrabbed();
 
-                float distToPoint = Vector3.Distance(
-                    transform.position,
-                    grabPoint);
+                float distToPoint =
+                    Vector3.Distance(transform.position, grabPoint);
 
                 if ((mouseButton == 0 && isRightGripping)
                     || (mouseButton == 1 && isLeftGripping))
@@ -387,13 +370,10 @@ public class OmarPlayer : MonoBehaviour
                     minRopeLength,
                     maxRopeLength);
 
-                // Frein à l'accroche conservé pour ce test.
                 playerRb.linearVelocity *= 0.3f;
-
                 grabTimer = grabCooldown;
 
-                SurfaceTypeSO type =
-                    GetSurfaceType(surface);
+                SurfaceTypeSO type = GetSurfaceType(surface);
 
                 if (type != null && type.grabSound != null)
                 {
@@ -416,8 +396,7 @@ public class OmarPlayer : MonoBehaviour
 
             grabDuration += Time.deltaTime;
 
-            SurfaceTypeSO type =
-                GetSurfaceType(handSurface);
+            SurfaceTypeSO type = GetSurfaceType(handSurface);
 
             if (type != null)
             {
@@ -467,10 +446,7 @@ public class OmarPlayer : MonoBehaviour
         }
 
         Vector3 nextGrabPoint =
-            grabPoint
-            + slideDirection
-            * type.slideSpeed
-            * Time.deltaTime;
+            grabPoint + slideDirection * type.slideSpeed * Time.deltaTime;
 
         Ray slideRay = new Ray(
             nextGrabPoint + grabNormal * 0.3f,
@@ -495,7 +471,6 @@ public class OmarPlayer : MonoBehaviour
 
             isLeftGripping = false;
             leftCooldownTimer = leftHandCooldown;
-
             leftSurface = null;
             leftCollider = null;
             leftGrabDuration = 0f;
@@ -507,7 +482,6 @@ public class OmarPlayer : MonoBehaviour
 
             isRightGripping = false;
             rightCooldownTimer = rightHandCooldown;
-
             rightSurface = null;
             rightCollider = null;
             rightGrabDuration = 0f;
@@ -534,20 +508,17 @@ public class OmarPlayer : MonoBehaviour
         ReleaseHand(0);
         ReleaseHand(1);
 
-        Vector3 horizontalDirection =
-            Vector3.ProjectOnPlane(
-                mainCamera.transform.forward,
-                Vector3.up).normalized;
+        Vector3 horizontalDirection = Vector3.ProjectOnPlane(
+            mainCamera.transform.forward,
+            Vector3.up).normalized;
 
-        float angleRadians =
-            vaultAngle * Mathf.Deg2Rad;
+        float angleRadians = vaultAngle * Mathf.Deg2Rad;
 
         Vector3 vaultDirection =
             horizontalDirection * Mathf.Cos(angleRadians)
             + Vector3.up * Mathf.Sin(angleRadians);
 
-        Vector3 impulse =
-            vaultDirection * vaultForce;
+        Vector3 impulse = vaultDirection * vaultForce;
 
         playerRb.useGravity = true;
 
@@ -558,10 +529,7 @@ public class OmarPlayer : MonoBehaviour
         else
         {
             playerRb.linearVelocity = Vector3.zero;
-
-            playerRb.AddForce(
-                impulse,
-                ForceMode.Impulse);
+            playerRb.AddForce(impulse, ForceMode.Impulse);
         }
     }
 
@@ -569,24 +537,17 @@ public class OmarPlayer : MonoBehaviour
     {
         leftHand.position = isLeftGripping
             ? leftGrabPoint
-            : mainCamera.transform.TransformPoint(
-                leftHandIdleOffset);
+            : mainCamera.transform.TransformPoint(leftHandIdleOffset);
 
         rightHand.position = isRightGripping
             ? rightGrabPoint
-            : mainCamera.transform.TransformPoint(
-                rightHandIdleOffset);
+            : mainCamera.transform.TransformPoint(rightHandIdleOffset);
     }
 
-    private float GetHandGripMultiplier(
-        ClimbableSurface surface)
+    private float GetHandGripMultiplier(ClimbableSurface surface)
     {
-        SurfaceTypeSO type =
-            GetSurfaceType(surface);
-
-        return type != null
-            ? type.gripMultiplier
-            : 1f;
+        SurfaceTypeSO type = GetSurfaceType(surface);
+        return type != null ? type.gripMultiplier : 1f;
     }
 
     private float GetGripMultiplier()
@@ -606,9 +567,7 @@ public class OmarPlayer : MonoBehaviour
             count++;
         }
 
-        return count > 0
-            ? total / count
-            : 1f;
+        return count > 0 ? total / count : 1f;
     }
 
     private void HandleClimbingPhysics()
@@ -635,18 +594,15 @@ public class OmarPlayer : MonoBehaviour
 
         centerOfGrip /= activeGrips;
 
-        float currentDist = Vector3.Distance(
-            transform.position,
-            centerOfGrip);
+        float currentDist =
+            Vector3.Distance(transform.position, centerOfGrip);
 
         Vector3 dirToGrip =
             (centerOfGrip - transform.position).normalized;
 
-        Vector3 currentVel =
-            playerRb.linearVelocity;
+        Vector3 currentVel = playerRb.linearVelocity;
 
-        currentVel +=
-            Physics.gravity * Time.fixedDeltaTime;
+        currentVel += Physics.gravity * Time.fixedDeltaTime;
 
         if (Input.GetKey(KeyCode.LeftShift))
         {
@@ -672,30 +628,25 @@ public class OmarPlayer : MonoBehaviour
 
         if (currentDist > currentRopeLength)
         {
-            float stretch =
-                currentDist - currentRopeLength;
+            float stretch = currentDist - currentRopeLength;
 
             currentVel +=
-                dirToGrip
-                * (stretch * 50f * Time.fixedDeltaTime);
+                dirToGrip * (stretch * 50f * Time.fixedDeltaTime);
 
-            float outwardSpeed = Vector3.Dot(
-                currentVel,
-                -dirToGrip);
+            float outwardSpeed =
+                Vector3.Dot(currentVel, -dirToGrip);
 
             if (outwardSpeed > 0f)
                 currentVel += dirToGrip * outwardSpeed;
         }
 
-        Vector3 camForward =
-            Vector3.ProjectOnPlane(
-                mainCamera.transform.forward,
-                Vector3.up).normalized;
+        Vector3 camForward = Vector3.ProjectOnPlane(
+            mainCamera.transform.forward,
+            Vector3.up).normalized;
 
-        Vector3 camRight =
-            Vector3.ProjectOnPlane(
-                mainCamera.transform.right,
-                Vector3.up).normalized;
+        Vector3 camRight = Vector3.ProjectOnPlane(
+            mainCamera.transform.right,
+            Vector3.up).normalized;
 
         Vector3 swingDir =
             (camRight * Input.GetAxis("Horizontal")
@@ -706,10 +657,8 @@ public class OmarPlayer : MonoBehaviour
 
         currentVel *= 0.98f;
 
-        // Plafond actuel conservé pour ce test.
-        currentVel = Vector3.ClampMagnitude(
-            currentVel,
-            maxClimbSpeed);
+        currentVel =
+            Vector3.ClampMagnitude(currentVel, maxClimbSpeed);
 
         playerRb.linearVelocity = currentVel;
     }
@@ -719,11 +668,39 @@ public class OmarPlayer : MonoBehaviour
         return TryFindGrabTarget(out _, out _);
     }
 
+    public bool TryGetGrabPreviewPoint(out Vector3 point)
+    {
+        if (TryFindGrabTarget(out RaycastHit hit, out _))
+        {
+            point = hit.point;
+            return true;
+        }
+
+        point = Vector3.zero;
+        return false;
+    }
+
+    // Appelée par GrabTargetOutline.
+    // Utilise la même détection que l'accroche et le crosshair.
+    public bool TryGetOutlinedTarget(
+        out GameObject target,
+        out Vector3 grabPoint)
+    {
+        target = null;
+        grabPoint = Vector3.zero;
+
+        if (!TryFindGrabTarget(out RaycastHit hit, out _))
+            return false;
+
+        target = hit.collider.gameObject;
+        grabPoint = hit.point;
+
+        return true;
+    }
+
     private void OnDrawGizmosSelected()
     {
-        Camera cam = mainCamera
-            ? mainCamera
-            : Camera.main;
+        Camera cam = mainCamera ? mainCamera : Camera.main;
 
         if (!cam || maxReachDistance <= 0f)
             return;
@@ -737,75 +714,38 @@ public class OmarPlayer : MonoBehaviour
             centerRay.origin,
             centerRay.GetPoint(maxReachDistance));
 
-        // Contour extérieur de la zone d'assistance,
-        // représenté à la portée maximale.
         float radiusY =
             Mathf.Max(0f, grabAssistRadiusPercent) / 100f;
-
-        float radiusX =
-            radiusY / Mathf.Max(0.0001f, cam.aspect);
 
         if (radiusY <= 0f)
             return;
 
+        float radiusX =
+            radiusY / Mathf.Max(0.0001f, cam.aspect);
+
         Gizmos.color = Color.green;
 
         const int segments = 48;
-
-        Vector3 firstPoint = Vector3.zero;
         Vector3 previousPoint = Vector3.zero;
 
-        for (int i = 0; i < segments; i++)
+        for (int i = 0; i <= segments; i++)
         {
-            float angle =
-                i * Mathf.PI * 2f / segments;
+            float angle = i * Mathf.PI * 2f / segments;
 
             Vector3 viewportPoint = new Vector3(
                 0.5f + Mathf.Cos(angle) * radiusX,
                 0.5f + Mathf.Sin(angle) * radiusY,
                 0f);
 
-            Ray edgeRay =
-                cam.ViewportPointToRay(viewportPoint);
+            Ray edgeRay = cam.ViewportPointToRay(viewportPoint);
 
-            Vector3 point =
+            Vector3 currentPoint =
                 edgeRay.GetPoint(maxReachDistance);
 
-            if (i == 0)
-            {
-                firstPoint = point;
-            }
-            else
-            {
-                Gizmos.DrawLine(previousPoint, point);
-            }
+            if (i > 0)
+                Gizmos.DrawLine(previousPoint, currentPoint);
 
-            previousPoint = point;
+            previousPoint = currentPoint;
         }
-
-        Gizmos.DrawLine(previousPoint, firstPoint);
-    }
-    public bool TryGetGrabPreviewPoint(out Vector3 point)
-    {
-        if (TryFindGrabTarget(
-                out RaycastHit hit,
-                out ClimbableSurface surface))
-        {
-            point = hit.point;
-            return true;
-        }
-
-        point = Vector3.zero;
-        return false;
-    }
-    public bool TryGetOutlinedTarget(out GameObject targetObject, out RaycastHit hitInfo)
-    {
-        targetObject = null;
-        hitInfo = default;
-        if (!TryFindGrabTarget(out RaycastHit hit, out ClimbableSurface surface)) return false;
-
-        hitInfo = hit;
-        targetObject = surface ? surface.gameObject : hit.collider.gameObject;
-        return true;
     }
 }
