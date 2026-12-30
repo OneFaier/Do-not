@@ -13,7 +13,13 @@ public class PlayerClimbingControler : MonoBehaviour
 
     [Header("Réglages Escalade")]
     [SerializeField] private float maxReachDistance = 15f;
+    [Tooltip("Écart latéral maximal entre la prise assistée et le rayon du viseur, en unités Unity.")]
     [SerializeField] private float grabSnapRadius = 0.35f;
+    [Tooltip("Rayon de l'assistance autour du viseur, en pourcentage de la hauteur de l'écran.")]
+    [Range(0f, 15f)]
+    [SerializeField] private float grabAssistRadiusPercent = 1.5f;
+    [Tooltip("Calques détectés pour les prises et les obstacles.")]
+    [SerializeField] private LayerMask grabDetectionLayers = Physics.DefaultRaycastLayers;
     [SerializeField] private float pullSpeed = 8f;
     [SerializeField] private float maxClimbSpeed = 15f;
     [SerializeField] private float minRopeLength = 0.5f;
@@ -113,11 +119,96 @@ public class PlayerClimbingControler : MonoBehaviour
     {
         hit = default;
         surface = null;
-        if (!mainCamera) return false;
+        if (!mainCamera || maxReachDistance <= 0f) return false;
 
-        Ray ray = mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-        if (!Physics.Raycast(ray, out hit, maxReachDistance, climbableLayer) &&
-            !Physics.SphereCast(ray, grabSnapRadius, out hit, maxReachDistance, climbableLayer))
+        Vector3 viewportCenter = new Vector3(0.5f, 0.5f, 0f);
+        Ray centerRay = mainCamera.ViewportPointToRay(viewportCenter);
+        bool hasCenterHit = TryRaycastGrab(centerRay, Mathf.Infinity, out RaycastHit centerHit);
+        bool hasDirectGrab = hasCenterHit && IsValidGrabHit(centerHit, centerRay.origin, out surface);
+
+        float radiusY = grabAssistRadiusPercent / 100f;
+        if (radiusY > 0f && grabSnapRadius > 0f)
+        {
+            float radiusX = radiusY / mainCamera.aspect;
+            float snapRadiusSquared = grabSnapRadius * grabSnapRadius;
+            float centerDepth = hasCenterHit ? centerHit.distance : Mathf.Infinity;
+            const int ringCount = 3;
+            const int samplesPerRing = 24;
+
+            for (int ring = 1; ring <= ringCount; ring++)
+            {
+                float ringRatio = (float)ring / ringCount;
+                float bestDistanceSquared = Mathf.Infinity;
+                RaycastHit bestHit = default;
+                ClimbableSurface bestSurface = null;
+
+                for (int sample = 0; sample < samplesPerRing; sample++)
+                {
+                    float angle = sample * 2f * Mathf.PI / samplesPerRing;
+                    Vector3 viewportOffset = new Vector3(
+                        Mathf.Cos(angle) * radiusX, Mathf.Sin(angle) * radiusY, 0f);
+                    Ray assistRay = mainCamera.ViewportPointToRay(viewportCenter + viewportOffset * ringRatio);
+
+                    if (!TryRaycastGrab(assistRay, maxReachDistance, out RaycastHit candidate) ||
+                        (hasCenterHit && candidate.collider == centerHit.collider))
+                        continue;
+
+                    Vector3 offset = candidate.point - centerRay.origin;
+                    float depth = Vector3.Dot(offset, centerRay.direction);
+                    float distanceSquared = offset.sqrMagnitude;
+                    if (depth < 0f || depth >= centerDepth ||
+                        distanceSquared >= bestDistanceSquared ||
+                        (offset - centerRay.direction * depth).sqrMagnitude > snapRadiusSquared ||
+                        !IsValidGrabHit(candidate, centerRay.origin, out ClimbableSurface candidateSurface))
+                        continue;
+
+                    bestDistanceSquared = distanceSquared;
+                    bestHit = candidate;
+                    bestSurface = candidateSurface;
+                }
+
+                if (bestHit.collider)
+                {
+                    hit = bestHit;
+                    surface = bestSurface;
+                    return true;
+                }
+            }
+        }
+
+        if (!hasDirectGrab) return false;
+        hit = centerHit;
+        return true;
+    }
+
+    private bool TryRaycastGrab(Ray ray, float distance, out RaycastHit hit)
+    {
+        if (!Physics.Raycast(ray, out hit, distance, grabDetectionLayers, QueryTriggerInteraction.Ignore))
+            return false;
+
+        if (!hit.collider.transform.IsChildOf(transform))
+            return true;
+
+        // Le joueur et les prises peuvent partager un calque avec d'autres obstacles.
+        hit = default;
+        float closestDistance = Mathf.Infinity;
+        foreach (RaycastHit candidate in Physics.RaycastAll(ray, distance, grabDetectionLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (candidate.distance >= closestDistance || candidate.collider.transform.IsChildOf(transform))
+                continue;
+
+            hit = candidate;
+            closestDistance = candidate.distance;
+        }
+
+        return hit.collider != null;
+    }
+
+    private bool IsValidGrabHit(RaycastHit hit, Vector3 origin, out ClimbableSurface surface)
+    {
+        surface = null;
+        if ((climbableLayer.value & (1 << hit.collider.gameObject.layer)) == 0 ||
+            (hit.point - origin).sqrMagnitude > maxReachDistance * maxReachDistance)
             return false;
 
         surface = hit.collider.GetComponentInParent<ClimbableSurface>();
@@ -357,6 +448,13 @@ public class PlayerClimbingControler : MonoBehaviour
     public bool HasGrabbableTarget()
     {
         return TryFindGrabTarget(out _, out _);
+    }
+
+    public bool TryGetGrabPreviewPoint(out Vector3 point)
+    {
+        bool found = TryFindGrabTarget(out RaycastHit hit, out _);
+        point = hit.point;
+        return found;
     }
 
     private void OnDrawGizmosSelected()

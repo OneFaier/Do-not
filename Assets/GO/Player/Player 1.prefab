@@ -243,6 +243,7 @@ GameObject:
   - component: {fileID: 7076445185205579516}
   - component: {fileID: 4552828678474602988}
   - component: {fileID: 1917691149608132345}
+  - component: {fileID: 6178923645892387431}
   m_Layer: 0
   m_Name: Player 1
   m_TagString: Untagged
@@ -306,7 +307,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b07611016807324498afe5f79159e9d8, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::OmarPlayer
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerClimbingControler
   playerRb: {fileID: 8061724874943820992}
   leftHand: {fileID: 5440111703044709600}
   rightHand: {fileID: 7145499807396961474}
@@ -329,6 +330,22 @@ MonoBehaviour:
   vaultAngle: 60
   leftHandIdleOffset: {x: -0.4, y: -0.3, z: 0.8}
   rightHandIdleOffset: {x: 0.4, y: -0.3, z: 0.8}
+--- !u!114 &6178923645892387431
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7095123624243484595}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2e518fc97dd69c42bc4a2c6d2f3bd7e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::GrabPreview
+  showGrabPreview: 1
+  climbingController: {fileID: 82332050762618211}
+  handMeshReference: {fileID: 4032641761327453484}
+  previewMaterial: {fileID: 2100000, guid: 478c43cb1ed0cf64f90a3abe16147ca5, type: 2}
 --- !u!54 &8061724874943820992
 Rigidbody:
   m_ObjectHideFlags: 0
