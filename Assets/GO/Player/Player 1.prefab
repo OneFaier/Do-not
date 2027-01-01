@@ -317,7 +317,7 @@ MonoBehaviour:
     m_Bits: 64
   handStamina: {fileID: 7076445185205579516}
   maxReachDistance: 4
-  grabAssistRadiusPercent: 5.31
+  grabAssistRadiusPercent: 6
   grabDetectionLayers:
     serializedVersion: 2
     m_Bits: 64
@@ -329,10 +329,11 @@ MonoBehaviour:
   grabCooldown: 0
   leftHandCooldown: 0
   rightHandCooldown: 0
+  inertiaRetention: 70
   swingForce: 20
-  horizontalVaultForce: 4.5
-  verticalVaultForce: 7.7942286
-  vaultMomentumRetention: 100
+  horizontalVaultForce: 5.25
+  verticalVaultForce: 8
+  vaultMomentumRetention: 60
   leftHandIdleOffset: {x: -0.4, y: -0.3, z: 0.8}
   rightHandIdleOffset: {x: 0.4, y: -0.3, z: 0.8}
 --- !u!54 &8061724874943820992
