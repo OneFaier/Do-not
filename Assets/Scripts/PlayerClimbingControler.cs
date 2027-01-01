@@ -19,6 +19,7 @@ public class PlayerClimbingControler : MonoBehaviour
     [Tooltip("Calques détectés pour les prises et les obstacles.")]
     [SerializeField] private LayerMask grabDetectionLayers = Physics.DefaultRaycastLayers;
     [SerializeField] private float pullSpeed = 8f;
+    [SerializeField, Min(0f)] private float extendSpeed = 4f;
     [SerializeField] private float maxClimbSpeed = 15f;
     [SerializeField] private float minRopeLength = 0.5f;
     [SerializeField] private float maxRopeLength = 10f;
@@ -485,6 +486,10 @@ public class PlayerClimbingControler : MonoBehaviour
 
             if (currentDist <= minRopeLength + 0.5f)
                 currentVel = Vector3.Lerp(currentVel, dirToGrip * effectivePullSpeed, 10f * Time.fixedDeltaTime);
+        }
+        else if (Input.GetKey(KeyCode.LeftControl))
+        {
+            currentRopeLength += extendSpeed * Time.fixedDeltaTime;
         }
 
         currentRopeLength = Mathf.Clamp(currentRopeLength, minRopeLength, maxRopeLength);
