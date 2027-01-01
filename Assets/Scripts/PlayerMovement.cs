@@ -41,6 +41,7 @@ public class PlayerMovement : MonoBehaviour
 
     private float cameraPitch;
     private bool isGrounded;
+    private MovingPlatform groundPlatform;
     private bool isAscendingFromJump;
     private float coyoteTimeCounter;
 
@@ -150,12 +151,19 @@ public class PlayerMovement : MonoBehaviour
 
         if (isGrounded)
         {
+            // Freiner et marcher dans le référentiel du plateau.
+            if (groundPlatform)
+                horizontalVelocity -= Vector3.ProjectOnPlane(groundPlatform.PreviousVelocity, Vector3.up);
+
             Vector3 targetVelocity = inputDir * moveSpeed;
 
             finalHorizontalVelocity = Vector3.Lerp(
                 horizontalVelocity,
                 targetVelocity,
                 groundAcceleration * Time.fixedDeltaTime);
+
+            if (groundPlatform)
+                finalHorizontalVelocity += Vector3.ProjectOnPlane(groundPlatform.Velocity, Vector3.up);
         }
         else
         {
@@ -233,6 +241,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void CheckGrounded()
     {
+        groundPlatform = null;
         // Le détecteur peut encore voir le sol alors que le joueur vient de décoller.
         if (isAscendingFromJump && rb.linearVelocity.y > 0f)
         {
@@ -245,8 +254,16 @@ public class PlayerMovement : MonoBehaviour
             transform.position,
             groundCheckRadius,
             Vector3.down,
-            out _,
+            out RaycastHit groundHit,
             groundCheckDistance);
+
+        if (isGrounded && groundHit.normal.y > 0.6f && groundHit.rigidbody &&
+            groundHit.rigidbody.isKinematic)
+        {
+            MovingPlatform platform = groundHit.rigidbody.GetComponentInParent<MovingPlatform>();
+            if (platform && platform.isActiveAndEnabled && platform.Body == groundHit.rigidbody)
+                groundPlatform = platform;
+        }
     }
 
     private void Jump()
