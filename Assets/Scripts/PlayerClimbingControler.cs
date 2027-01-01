@@ -29,15 +29,20 @@ public class PlayerClimbingControler : MonoBehaviour
     [SerializeField] private float leftHandCooldown = 0.4f;
     [SerializeField] private float rightHandCooldown = 0.4f;
 
+    [Header("Inertie à l'accroche")]
+    [Tooltip("Pourcentage de vitesse conservé à la prise d'une nouvelle barre. 100 conserve tout l'élan.")]
+    [SerializeField, Range(0f, 100f)] private float inertiaRetention = 100f;
+
     [Header("Balancement")]
     [SerializeField] private float swingForce = 25f;
 
     [Header("Vault")]
-    [SerializeField] private float vaultForce = 8f;
-
-    [Tooltip("0 = horizontal, 45 = diagonal, 90 = vertical.")]
-    [Range(0f, 90f)]
-    [SerializeField] private float vaultAngle = 35f;
+    [Tooltip("Impulsion vers l'avant, ajoutée à l'élan horizontal du joueur.")]
+    [SerializeField, Min(0f)] private float horizontalVaultForce = 6.553216f;
+    [Tooltip("Impulsion vers le haut, qui remplace la vitesse verticale au départ.")]
+    [SerializeField, Min(0f)] private float verticalVaultForce = 4.5886116f;
+    [Tooltip("Pourcentage de vitesse horizontale conservé au départ du vault, avant l'ajout de l'impulsion.")]
+    [SerializeField, Range(0f, 100f)] private float vaultMomentumRetention = 100f;
 
     [Header("Positions au repos")]
     [SerializeField] private Vector3 leftHandIdleOffset = new Vector3(-0.4f, -0.3f, 0.8f);
@@ -298,6 +303,14 @@ public class PlayerClimbingControler : MonoBehaviour
         {
             if (TryFindGrabTarget(out RaycastHit hit, out ClimbableSurface surface))
             {
+                // Une deuxième main sur la même prise ne freine pas le joueur.
+                Collider otherCollider = mouseButton == 0 ? rightCollider : leftCollider;
+                ClimbableSurface otherSurface = mouseButton == 0 ? rightSurface : leftSurface;
+                bool sameHold = hit.collider == otherCollider || (surface != null && surface == otherSurface);
+
+                if (!sameHold && inertiaRetention < 100f)
+                    playerRb.linearVelocity *= Mathf.Clamp01(inertiaRetention / 100f);
+
                 isGripping = true;
                 grabPoint = hit.point;
                 grabNormal = hit.normal;
@@ -420,15 +433,12 @@ public class PlayerClimbingControler : MonoBehaviour
         ReleaseHand(1);
 
         Vector3 horizontalDirection = Vector3.ProjectOnPlane(mainCamera.transform.forward, Vector3.up).normalized;
-        float angleRadians = vaultAngle * Mathf.Deg2Rad;
-
-        Vector3 vaultDirection = horizontalDirection * Mathf.Cos(angleRadians) + Vector3.up * Mathf.Sin(angleRadians);
-        Vector3 impulse = vaultDirection * vaultForce;
+        Vector3 impulse = horizontalDirection * horizontalVaultForce + Vector3.up * verticalVaultForce;
 
         playerRb.useGravity = true;
 
         if (movement)
-            movement.ApplyVaultImpulse(impulse);
+            movement.ApplyVaultImpulse(impulse, vaultMomentumRetention / 100f);
         else
         {
             playerRb.linearVelocity = Vector3.zero;

@@ -330,8 +330,9 @@ MonoBehaviour:
   leftHandCooldown: 0
   rightHandCooldown: 0
   swingForce: 20
-  vaultForce: 9
-  vaultAngle: 60
+  horizontalVaultForce: 4.5
+  verticalVaultForce: 7.7942286
+  vaultMomentumRetention: 100
   leftHandIdleOffset: {x: -0.4, y: -0.3, z: 0.8}
   rightHandIdleOffset: {x: 0.4, y: -0.3, z: 0.8}
 --- !u!54 &8061724874943820992

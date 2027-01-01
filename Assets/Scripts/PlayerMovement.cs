@@ -195,7 +195,7 @@ public class PlayerMovement : MonoBehaviour
         rb.AddForce(extraGravity, ForceMode.Acceleration);
     }
 
-    public void ApplyVaultImpulse(Vector3 impulse)
+    public void ApplyVaultImpulse(Vector3 impulse, float momentumRetention = 1f)
     {
         if (!rb)
             rb = GetComponent<Rigidbody>();
@@ -203,13 +203,14 @@ public class PlayerMovement : MonoBehaviour
         bounceTimer = 0f;
 
         Vector3 vaultVelocity = impulse / rb.mass;
+        momentumRetention = Mathf.Clamp01(momentumRetention);
 
         vaultBoostRemaining = Mathf.Max(0f, vaultBoostDuration);
         Vector3 currentVel = rb.linearVelocity;
         Vector3 velocity = new Vector3(
-            currentVel.x + vaultVelocity.x,
+            currentVel.x * momentumRetention + vaultVelocity.x,
             vaultVelocity.y,
-            currentVel.z + vaultVelocity.z);
+            currentVel.z * momentumRetention + vaultVelocity.z);
 
         rb.linearVelocity = velocity;
         isGrounded = false;
